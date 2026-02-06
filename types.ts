@@ -1,6 +1,12 @@
 
 export type Role = 'ADMIN' | 'STUDENT';
 
+export interface TelegramSettings {
+  botToken: string;
+  chatId: string;
+  isEnabled: boolean;
+}
+
 export interface User {
   id: string;
   name: string;

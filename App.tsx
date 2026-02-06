@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { HashRouter as Router, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
-import { User, Role, Task, Reward, HomeworkSubmission } from './types';
+import { User, Role, Task, Reward, HomeworkSubmission, TelegramSettings } from './types';
 import { INITIAL_STUDENTS, TASKS, REWARDS, ADMIN_USER } from './constants';
 import TeacherDashboard from './views/TeacherDashboard';
 import StudentDashboard from './views/StudentDashboard';
@@ -92,6 +92,15 @@ const App: React.FC = () => {
     return saved ? JSON.parse(saved) : [];
   });
 
+  const [tgSettings, setTgSettings] = useState<TelegramSettings>(() => {
+    const saved = localStorage.getItem('edu_tg_settings');
+    return saved ? JSON.parse(saved) : { 
+      botToken: '8342129343:AAFAVTZjikEIwmBdbA8CKAqk2aoIMdXJpyE', 
+      chatId: '6314548007', 
+      isEnabled: true 
+    };
+  });
+
   const [now, setNow] = useState(Date.now());
   const [loginInput, setLoginInput] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -108,6 +117,10 @@ const App: React.FC = () => {
   useEffect(() => {
     localStorage.setItem('edu_submissions', JSON.stringify(submissions));
   }, [submissions]);
+
+  useEffect(() => {
+    localStorage.setItem('edu_tg_settings', JSON.stringify(tgSettings));
+  }, [tgSettings]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -132,31 +145,25 @@ const App: React.FC = () => {
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
-    const input = loginInput.toLowerCase().trim();
+    const input = loginInput.trim();
 
+    // Admin login
     if (input === 'admin' && loginPassword === ADMIN_USER.password) {
       setCurrentUser(ADMIN_USER);
       localStorage.setItem('educoin_user', JSON.stringify(ADMIN_USER));
       return;
     }
 
-    if (input === 'student' && loginPassword === 'student777') {
-      const student = students[0];
-      setCurrentUser(student);
-      localStorage.setItem('educoin_user', JSON.stringify(student));
-      return;
-    }
-
+    // Student login by email/login field
     const student = students.find(s => 
-      (s.email.toLowerCase() === input || s.name.toLowerCase() === input) && 
-      s.password === loginPassword
+      s.email === input && s.password === loginPassword
     );
 
     if (student) {
       setCurrentUser(student);
       localStorage.setItem('educoin_user', JSON.stringify(student));
     } else {
-      setLoginError('Login yoki parol xato! Admin: admin/admin123, O\'quvchi: student/student777');
+      setLoginError('Login yoki parol xato! Admin: admin/admin123');
     }
   };
 
@@ -165,23 +172,50 @@ const App: React.FC = () => {
     localStorage.removeItem('educoin_user');
   };
 
-  // State Management Functions
-  const updateStudentCoins = (studentId: string, amount: number) => {
-    setStudents(prev => prev.map(s => s.id === studentId ? { ...s, coins: Math.max(0, s.coins + amount) } : s));
+  const sendTgMessage = async (text: string) => {
+    if (!tgSettings.isEnabled || !tgSettings.botToken || !tgSettings.chatId) return;
+    try {
+      await fetch(`https://api.telegram.org/bot${tgSettings.botToken}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: tgSettings.chatId,
+          text: text,
+          parse_mode: 'Markdown'
+        })
+      });
+    } catch (error) {
+      console.error("Telegram error:", error);
+    }
   };
 
-  const addStudent = (name: string, email: string) => {
+  const updateStudentCoins = (studentId: string, amount: number, silent: boolean = false) => {
+    setStudents(prev => prev.map(s => {
+      if (s.id === studentId) {
+        const newBalance = Math.max(0, s.coins + amount);
+        if (amount < 0 && !silent) {
+          const reward = REWARDS.find(r => r.cost === Math.abs(amount));
+          sendTgMessage(`🛒 *Xarid Amulga Oshirildi!*\n\n👤 *O'quvchi:* ${s.name}\n🎁 *Sovrin:* ${reward?.title || 'Noma\'lum'}\n💰 *Narxi:* ${Math.abs(amount)} 🪙\n📉 *Yangi balans:* ${newBalance} 🪙`);
+        }
+        return { ...s, coins: newBalance };
+      }
+      return s;
+    }));
+  };
+
+  const addStudent = (name: string, email: string, password?: string) => {
     const newStudent: User = {
       id: Math.random().toString(36).substr(2, 9),
       name,
-      email,
-      password: 'student777',
+      email, // Using this as the login
+      password: password || 'student777',
       role: 'STUDENT',
       coins: 0,
       avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${name}`,
       badges: []
     };
     setStudents(prev => [...prev, newStudent]);
+    sendTgMessage(`👥 *Yangi O'quvchi Qo'shildi!*\n\n👤 *Ism:* ${name}\n🔑 *Login:* ${email}\n📅 *Vaqt:* ${new Date().toLocaleString('uz-UZ')}`);
   };
 
   const updateStudent = (id: string, data: Partial<User>) => {
@@ -189,8 +223,10 @@ const App: React.FC = () => {
   };
 
   const deleteStudent = (id: string) => {
-    if (window.confirm("Haqiqatan ham o'chirmoqchimisiz?")) {
+    const student = students.find(s => s.id === id);
+    if (window.confirm(`${student?.name} ni o'chirmoqchimisiz?`)) {
       setStudents(prev => prev.filter(s => s.id !== id));
+      sendTgMessage(`🗑️ *O'quvchi O'chirildi!*\n\n👤 *Ism:* ${student?.name}\n⚠️ *Ma'lumotlar olib tashlandi.*`);
     }
   };
 
@@ -201,13 +237,15 @@ const App: React.FC = () => {
       coins,
       category,
       link,
-      expiresAt: Date.now() + (24 * 60 * 60 * 1000) // 24 hours
+      expiresAt: Date.now() + (24 * 60 * 60 * 1000)
     };
     setCurrentTasks(prev => [...prev, newTask]);
+    sendTgMessage(`🆕 *Yangi Vazifa E'lon Qilindi!*\n\n📚 *Nomi:* ${title}\n💎 *Mukofot:* ${coins} 🪙`);
   };
 
   const addHomeworkSubmission = (sub: HomeworkSubmission) => {
     setSubmissions(prev => [sub, ...prev]);
+    sendTgMessage(`🚀 *Yangi Vazifa Topshirildi!*\n\n👤 *O'quvchi:* ${sub.studentName}\n📚 *Vazifa:* ${sub.taskTitle}\n🔗 *Ish:* ${sub.link}`);
   };
 
   const approveSubmission = (subId: string) => {
@@ -215,14 +253,17 @@ const App: React.FC = () => {
     if (sub && sub.status === 'PENDING') {
       const task = currentTasks.find(t => t.id === sub.taskId);
       if (task) {
-        updateStudentCoins(sub.studentId, task.coins);
+        updateStudentCoins(sub.studentId, task.coins, true);
+        sendTgMessage(`✅ *Vazifa Tasdiqlandi!*\n\n👤 *O'quvchi:* ${sub.studentName}\n📚 *Vazifa:* ${sub.taskTitle}\n💰 *Berildi:* +${task.coins} 🪙`);
       }
       setSubmissions(prev => prev.map(s => s.id === subId ? { ...s, status: 'APPROVED' } : s));
     }
   };
 
   const rejectSubmission = (subId: string) => {
+    const sub = submissions.find(s => s.id === subId);
     setSubmissions(prev => prev.map(s => s.id === subId ? { ...s, status: 'REJECTED' } : s));
+    sendTgMessage(`❌ *Vazifa Rad Etildi!*\n\n👤 *O'quvchi:* ${sub?.studentName}\n📚 *Vazifa:* ${sub?.taskTitle}`);
   };
 
   if (!currentUser) {
@@ -236,11 +277,14 @@ const App: React.FC = () => {
           </div>
           
           <form onSubmit={handleLoginSubmit} className="space-y-4 relative z-10">
-            <input type="text" required value={loginInput} onChange={(e) => setLoginInput(e.target.value)} placeholder="Login (admin / student)" className="w-full px-5 py-3.5 bg-white/5 border border-white/10 rounded-2xl focus:ring-2 ring-blue-500 outline-none font-bold text-white text-xs" />
+            <input type="text" required value={loginInput} onChange={(e) => setLoginInput(e.target.value)} placeholder="Login" className="w-full px-5 py-3.5 bg-white/5 border border-white/10 rounded-2xl focus:ring-2 ring-blue-500 outline-none font-bold text-white text-xs" />
             <input type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Parol" className="w-full px-5 py-3.5 bg-white/5 border border-white/10 rounded-2xl focus:ring-2 ring-blue-500 outline-none font-bold text-white text-xs" />
             {loginError && <p className="text-red-400 text-[9px] font-bold text-center bg-red-500/10 py-2 rounded-xl">{loginError}</p>}
             <button type="submit" className="w-full py-4 bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-black rounded-2xl transition-all uppercase tracking-widest text-[10px] mt-4 active:scale-95">Kirish 🚀</button>
           </form>
+          <div className="mt-6 text-center text-white/40 text-[8px] uppercase font-bold tracking-[2px]">
+            Akademiya boshqaruv tizimi
+          </div>
         </div>
       </div>
     );
@@ -254,7 +298,16 @@ const App: React.FC = () => {
           <Routes>
             <Route path="/" element={
               currentUser.role === 'ADMIN' 
-              ? <TeacherDashboard students={students} updateCoins={updateStudentCoins} tasks={activeTasks} submissions={submissions} approveSubmission={approveSubmission} rejectSubmission={rejectSubmission} /> 
+              ? <TeacherDashboard 
+                  students={students} 
+                  updateCoins={updateStudentCoins} 
+                  tasks={activeTasks} 
+                  submissions={submissions} 
+                  approveSubmission={approveSubmission} 
+                  rejectSubmission={rejectSubmission}
+                  tgSettings={tgSettings}
+                  setTgSettings={setTgSettings}
+                /> 
               : <StudentDashboard user={currentUser} students={students} updateCoins={updateStudentCoins} tasks={activeTasks} />
             } />
             {currentUser.role === 'STUDENT' && (
