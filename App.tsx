@@ -1,81 +1,171 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { HashRouter as Router, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import { User, Role, Task, Reward, HomeworkSubmission, TelegramSettings } from './types';
 import { INITIAL_STUDENTS, TASKS, REWARDS, ADMIN_USER } from './constants';
 import TeacherDashboard from './views/TeacherDashboard';
 import StudentDashboard from './views/StudentDashboard';
+import HomeView from './views/HomeView';
 import StudentsView from './views/StudentsView';
 import TasksView from './views/TasksView';
 import ShopView from './views/ShopView';
 import LeaderboardView from './views/LeaderboardView';
 import HomeworkView from './views/HomeworkView';
+import CartView from './views/CartView';
 
 const NavLink: React.FC<{ to: string; icon: string; children: React.ReactNode }> = ({ to, icon, children }) => {
   const location = useLocation();
   const isActive = location.pathname === to;
   
   return (
-    <Link to={to} className={`flex items-center gap-2.5 px-4 py-2 rounded-xl transition-all duration-300 group ${isActive ? 'bg-blue-600 text-white shadow-md' : 'text-slate-500 hover:bg-blue-50 hover:text-blue-600'}`}>
-      <span className="text-lg group-hover:rotate-6 transition-transform">{icon}</span>
-      <span className="font-bold text-[10px] uppercase tracking-wider">{children}</span>
+    <Link to={to} className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 group ${isActive ? 'bg-[#22c55e15] text-[#22c55e] border-r-4 border-[#22c55e] neon-glow' : 'text-gray-500 hover:text-gray-300'}`}>
+      <span className="text-xl">{icon}</span>
+      <span className="font-bold text-[13px] tracking-tight">{children}</span>
     </Link>
   );
 };
 
 const Sidebar: React.FC<{ user: User; handleLogout: () => void }> = ({ user, handleLogout }) => {
   return (
-    <aside className="w-full md:w-[220px] bg-white border-r border-slate-100 flex flex-col sticky top-0 md:h-screen z-40">
-      <div className="p-4 flex items-center gap-2">
-        <div className="w-8 h-8 bg-gradient-to-tr from-blue-600 to-cyan-400 rounded-lg flex items-center justify-center text-lg shadow-lg">💎</div>
-        <div>
-          <h1 className="font-black text-md text-slate-800 tracking-tighter leading-none">EduCoin</h1>
-          <span className="text-[6px] uppercase font-black text-blue-500 tracking-[1.5px]">IT ACADEMY</span>
+    <aside className="w-64 bg-[#0a0b0e] border-r border-white/5 flex flex-col hidden lg:flex">
+      <div className="p-8">
+        <div className="flex items-center gap-3 mb-10">
+          <div className="w-10 h-10 bg-[#22c55e] rounded-xl flex items-center justify-center shadow-[0_0_20px_rgba(34,197,94,0.3)] text-xl">🪙</div>
+          <h1 className="text-xl font-black text-white tracking-tighter">WebCoin</h1>
         </div>
+        
+        <nav className="space-y-2">
+          <NavLink to="/" icon="🏠">Bosh sahifa</NavLink>
+          {user.role === 'STUDENT' && (
+            <>
+              <NavLink to="/account" icon="👤">Profilim</NavLink>
+              <NavLink to="/homework" icon="📝">Vazifalar</NavLink>
+              <NavLink to="/shop" icon="🎁">Do'kon</NavLink>
+              <NavLink to="/cart" icon="🛒">Savatcha</NavLink>
+              <NavLink to="/leaderboard" icon="🏆">Reyting</NavLink>
+            </>
+          )}
+          {user.role === 'ADMIN' && (
+            <>
+              <NavLink to="/students" icon="👥">O'quvchilar</NavLink>
+              <NavLink to="/tasks" icon="✨">Vazifalar</NavLink>
+            </>
+          )}
+        </nav>
       </div>
       
-      <div className="flex-1 px-3 space-y-3 overflow-y-auto mt-2">
-        <div className="space-y-1">
-          <p className="text-[6px] font-black text-slate-300 uppercase tracking-[2px] mb-2 px-3">Menu</p>
-          <NavLink to="/" icon="📊">Asosiy</NavLink>
-          {user.role === 'STUDENT' && (
-            <NavLink to="/submit-homework" icon="📝">Vazifa Topshirish</NavLink>
-          )}
-        </div>
-
-        {user.role === 'ADMIN' ? (
-          <div className="space-y-1">
-            <p className="text-[6px] font-black text-slate-300 uppercase tracking-[2px] mb-2 px-3">Boshqaruv</p>
-            <NavLink to="/students" icon="👥">O'quvchilar</NavLink>
-            <NavLink to="/tasks" icon="⚙️">Vazifalar</NavLink>
-          </div>
-        ) : (
-          <div className="space-y-1">
-            <p className="text-[6px] font-black text-slate-300 uppercase tracking-[2px] mb-2 px-3">Xizmatlar</p>
-            <NavLink to="/shop" icon="🛒">Do'kon</NavLink>
-            <NavLink to="/leaderboard" icon="🏆">Reyting</NavLink>
-          </div>
-        )}
-      </div>
-
-      <div className="p-3 mt-auto border-t border-slate-50">
-        <div className="bg-slate-50 p-2.5 rounded-xl mb-3 flex items-center gap-2 border border-slate-100 overflow-hidden">
-          <img src={user.avatar} className="w-7 h-7 rounded-lg bg-white border border-slate-200" alt="" />
-          <div className="overflow-hidden">
-            <p className="font-bold text-slate-800 text-[10px] truncate">{user.name}</p>
-            <p className="text-[6px] font-black text-blue-500 uppercase tracking-widest">{user.role === 'ADMIN' ? 'Ustoz' : 'O\'quvchi'}</p>
-          </div>
-        </div>
-        <button onClick={handleLogout} className="w-full flex items-center justify-center gap-2 py-2 text-[8px] font-black text-red-500 bg-red-50 hover:bg-red-100 rounded-lg transition-all uppercase tracking-widest">
-          🚪 Chiqish
+      <div className="mt-auto p-8 border-t border-white/5">
+        <button 
+          onClick={handleLogout} 
+          className="w-full flex items-center gap-3 px-4 py-4 text-red-400 hover:text-red-300 font-black text-xs transition-all group bg-red-500/5 hover:bg-red-500/10 rounded-2xl border border-red-500/10 uppercase tracking-widest"
+        >
+          <span className="text-xl group-hover:rotate-12 transition-transform">🚪</span>
+          <span>Chiqish</span>
         </button>
       </div>
     </aside>
   );
 };
 
+interface Notification {
+  id: string;
+  text: string;
+  type: 'info' | 'success' | 'error';
+  time: number;
+}
+
+const Header: React.FC<{ user: User; notifications: Notification[]; clearNotifs: () => void }> = ({ user, notifications, clearNotifs }) => {
+  const [showNotifs, setShowNotifs] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
+        setShowNotifs(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  return (
+    <header className="h-20 bg-[#0a0b0e] border-b border-white/5 flex items-center justify-between px-8 sticky top-0 z-30">
+      <div className="flex items-center gap-4">
+        <div className="bg-[#111218] border border-white/10 rounded-xl px-4 py-2 flex items-center gap-3">
+          <div className="w-8 h-8 bg-yellow-500/20 rounded-lg flex items-center justify-center text-lg">🪙</div>
+          <div>
+            <p className="text-[9px] font-black text-gray-500 uppercase leading-none mb-1">BALANS</p>
+            <p className="text-sm font-black text-white leading-none">{user.coins}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-4 sm:gap-6">
+        {user.role === 'STUDENT' && (
+          <div className="relative" ref={notifRef}>
+            <button 
+              onClick={() => { setShowNotifs(!showNotifs); if(!showNotifs) clearNotifs(); }}
+              className="relative cursor-pointer hover:scale-110 transition-transform p-2 bg-white/5 rounded-full outline-none"
+            >
+              <span className="text-xl">🔔</span>
+              {notifications.length > 0 && (
+                <span className="absolute top-1 right-1 w-4 h-4 bg-red-500 text-white text-[9px] font-black flex items-center justify-center rounded-full border-2 border-[#0a0b0e] animate-pulse">
+                  {notifications.length}
+                </span>
+              )}
+            </button>
+            
+            {showNotifs && (
+              <div className="absolute right-0 mt-3 w-80 bg-[#111218] border border-white/10 rounded-2xl shadow-2xl p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                <div className="flex justify-between items-center mb-3 border-b border-white/5 pb-2">
+                  <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Bildirishnomalar</h4>
+                  {notifications.length > 0 && <button onClick={clearNotifs} className="text-[9px] text-blue-400 font-bold uppercase hover:underline">Tozalash</button>}
+                </div>
+                <div className="space-y-2 max-h-72 overflow-y-auto custom-scrollbar">
+                  {notifications.length === 0 ? (
+                    <div className="text-center py-8">
+                      <span className="text-2xl opacity-20">📭</span>
+                      <p className="text-[10px] text-gray-600 font-bold mt-2 uppercase tracking-widest">Xabarlar yo'q</p>
+                    </div>
+                  ) : (
+                    notifications.map((n) => (
+                      <div key={n.id} className={`flex gap-3 p-3 rounded-xl border ${
+                        n.type === 'success' ? 'bg-green-500/5 border-green-500/10' : 
+                        n.type === 'error' ? 'bg-red-500/5 border-red-500/10' : 
+                        'bg-white/5 border-white/5'
+                      }`}>
+                        <span className="text-lg">
+                          {n.type === 'success' ? '✅' : n.type === 'error' ? '❌' : '📢'}
+                        </span>
+                        <div>
+                          <p className="text-[11px] text-gray-200 font-medium leading-tight mb-1">{n.text}</p>
+                          <p className="text-[8px] text-gray-500 font-bold uppercase">{new Date(n.time).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' })}</p>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+        
+        <div className="text-right hidden sm:block">
+          <p className="text-sm font-black text-white">{user.name}</p>
+          <p className="text-[10px] text-gray-500 font-bold uppercase tracking-tighter">Faol foydalanuvchi</p>
+        </div>
+        <div className="relative group">
+          <img src={user.avatar} className="w-10 h-10 rounded-full border-2 border-[#22c55e] p-0.5 bg-[#111218]" alt="" />
+          <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 border-2 border-[#0a0b0e] rounded-full"></div>
+        </div>
+      </div>
+    </header>
+  );
+};
+
 const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   
   const [students, setStudents] = useState<User[]>(() => {
     const saved = localStorage.getItem('edu_students');
@@ -142,28 +232,34 @@ const App: React.FC = () => {
 
   const activeTasks = currentTasks.filter(task => task.expiresAt > now);
 
+  const addNotification = (text: string, type: 'info' | 'success' | 'error' = 'info') => {
+    const newNotif: Notification = {
+      id: Math.random().toString(36).substr(2, 9),
+      text,
+      type,
+      time: Date.now()
+    };
+    setNotifications(prev => [newNotif, ...prev]);
+  };
+
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
     const input = loginInput.trim();
 
-    // Admin login
     if (input === 'admin' && loginPassword === ADMIN_USER.password) {
       setCurrentUser(ADMIN_USER);
       localStorage.setItem('educoin_user', JSON.stringify(ADMIN_USER));
       return;
     }
 
-    // Student login by email/login field
-    const student = students.find(s => 
-      s.email === input && s.password === loginPassword
-    );
+    const student = students.find(s => s.email === input && s.password === loginPassword);
 
     if (student) {
       setCurrentUser(student);
       localStorage.setItem('educoin_user', JSON.stringify(student));
     } else {
-      setLoginError('Login yoki parol xato! Admin: admin/admin123');
+      setLoginError('Xato! O\'quvchi login/parolini kiriting.');
     }
   };
 
@@ -172,32 +268,39 @@ const App: React.FC = () => {
     localStorage.removeItem('educoin_user');
   };
 
-  const sendTgMessage = async (text: string) => {
-    if (!tgSettings.isEnabled || !tgSettings.botToken || !tgSettings.chatId) return;
-    try {
-      await fetch(`https://api.telegram.org/bot${tgSettings.botToken}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: tgSettings.chatId,
-          text: text,
-          parse_mode: 'Markdown'
-        })
-      });
-    } catch (error) {
-      console.error("Telegram error:", error);
-    }
-  };
-
-  const updateStudentCoins = (studentId: string, amount: number, silent: boolean = false) => {
+  const updateStudentCoins = (studentId: string, amount: number) => {
     setStudents(prev => prev.map(s => {
       if (s.id === studentId) {
         const newBalance = Math.max(0, s.coins + amount);
-        if (amount < 0 && !silent) {
-          const reward = REWARDS.find(r => r.cost === Math.abs(amount));
-          sendTgMessage(`🛒 *Xarid Amulga Oshirildi!*\n\n👤 *O'quvchi:* ${s.name}\n🎁 *Sovrin:* ${reward?.title || 'Noma\'lum'}\n💰 *Narxi:* ${Math.abs(amount)} 🪙\n📉 *Yangi balans:* ${newBalance} 🪙`);
-        }
         return { ...s, coins: newBalance };
+      }
+      return s;
+    }));
+  };
+
+  const claimDailyBonus = (studentId: string) => {
+    const bonus = 5;
+    setStudents(prev => prev.map(s => {
+      if (s.id === studentId) {
+        const now = Date.now();
+        const lastClaim = s.lastBonusClaimedAt || 0;
+        const oneDay = 24 * 60 * 60 * 1000;
+        
+        if (now - lastClaim >= oneDay) {
+          addNotification("Sizga kunlik 5 coin bonusi berildi! 🎁", 'success');
+          return { ...s, coins: s.coins + bonus, lastBonusClaimedAt: now };
+        }
+      }
+      return s;
+    }));
+  };
+
+  const buyReward = (studentId: string, reward: Reward) => {
+    setStudents(prev => prev.map(s => {
+      if (s.id === studentId && s.coins >= reward.cost) {
+        const updatedPurchases = [...(s.purchasedRewardIds || []), reward.id];
+        addNotification(`"${reward.title}" muvaffaqiyatli sotib olindi! 🛒`, 'info');
+        return { ...s, coins: s.coins - reward.cost, purchasedRewardIds: updatedPurchases };
       }
       return s;
     }));
@@ -206,16 +309,14 @@ const App: React.FC = () => {
   const addStudent = (name: string, email: string, password?: string) => {
     const newStudent: User = {
       id: Math.random().toString(36).substr(2, 9),
-      name,
-      email, // Using this as the login
-      password: password || 'student777',
-      role: 'STUDENT',
-      coins: 0,
+      name, email, password: password || 'student777',
+      role: 'STUDENT', coins: 0,
       avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${name}`,
-      badges: []
+      badges: [],
+      purchasedRewardIds: [],
+      lastBonusClaimedAt: 0
     };
     setStudents(prev => [...prev, newStudent]);
-    sendTgMessage(`👥 *Yangi O'quvchi Qo'shildi!*\n\n👤 *Ism:* ${name}\n🔑 *Login:* ${email}\n📅 *Vaqt:* ${new Date().toLocaleString('uz-UZ')}`);
   };
 
   const updateStudent = (id: string, data: Partial<User>) => {
@@ -223,29 +324,21 @@ const App: React.FC = () => {
   };
 
   const deleteStudent = (id: string) => {
-    const student = students.find(s => s.id === id);
-    if (window.confirm(`${student?.name} ni o'chirmoqchimisiz?`)) {
-      setStudents(prev => prev.filter(s => s.id !== id));
-      sendTgMessage(`🗑️ *O'quvchi O'chirildi!*\n\n👤 *Ism:* ${student?.name}\n⚠️ *Ma'lumotlar olib tashlandi.*`);
-    }
+    setStudents(prev => prev.filter(s => s.id !== id));
   };
 
   const addTask = (title: string, coins: number, category: string, link?: string) => {
     const newTask: Task = {
       id: Math.random().toString(36).substr(2, 9),
-      title,
-      coins,
-      category,
-      link,
+      title, coins, category, link,
       expiresAt: Date.now() + (24 * 60 * 60 * 1000)
     };
     setCurrentTasks(prev => [...prev, newTask]);
-    sendTgMessage(`🆕 *Yangi Vazifa E'lon Qilindi!*\n\n📚 *Nomi:* ${title}\n💎 *Mukofot:* ${coins} 🪙`);
+    addNotification(`Yangi vazifa: "${title}" (+${coins} 🪙)`, 'info');
   };
 
   const addHomeworkSubmission = (sub: HomeworkSubmission) => {
     setSubmissions(prev => [sub, ...prev]);
-    sendTgMessage(`🚀 *Yangi Vazifa Topshirildi!*\n\n👤 *O'quvchi:* ${sub.studentName}\n📚 *Vazifa:* ${sub.taskTitle}\n🔗 *Ish:* ${sub.link}`);
   };
 
   const approveSubmission = (subId: string) => {
@@ -253,8 +346,13 @@ const App: React.FC = () => {
     if (sub && sub.status === 'PENDING') {
       const task = currentTasks.find(t => t.id === sub.taskId);
       if (task) {
-        updateStudentCoins(sub.studentId, task.coins, true);
-        sendTgMessage(`✅ *Vazifa Tasdiqlandi!*\n\n👤 *O'quvchi:* ${sub.studentName}\n📚 *Vazifa:* ${sub.taskTitle}\n💰 *Berildi:* +${task.coins} 🪙`);
+        updateStudentCoins(sub.studentId, task.coins);
+        // Faqat o'sha o'quvchi login qilgan bo'lsa notification ko'rinsin deb o'ylashimiz mumkin, 
+        // lekin soddalik uchun hammaga xabarni qo'shamiz yoki student id bo'yicha filter qilamiz.
+        // Hozirgi holatda barcha o'quvchilar o'zlariga tegishli xabarlarni ko'rishadi (agar biz studentId bo'yicha filter qo'shsak)
+        if (currentUser?.id === sub.studentId) {
+          addNotification(`Sizning "${sub.taskTitle}" vazifangiz tasdiqlandi! +${task.coins} 🪙`, 'success');
+        }
       }
       setSubmissions(prev => prev.map(s => s.id === subId ? { ...s, status: 'APPROVED' } : s));
     }
@@ -262,29 +360,27 @@ const App: React.FC = () => {
 
   const rejectSubmission = (subId: string) => {
     const sub = submissions.find(s => s.id === subId);
+    if (sub && currentUser?.id === sub.studentId) {
+       addNotification(`"${sub.taskTitle}" vazifangiz rad etildi. Qaytadan urinib ko'ring.`, 'error');
+    }
     setSubmissions(prev => prev.map(s => s.id === subId ? { ...s, status: 'REJECTED' } : s));
-    sendTgMessage(`❌ *Vazifa Rad Etildi!*\n\n👤 *O'quvchi:* ${sub?.studentName}\n📚 *Vazifa:* ${sub?.taskTitle}`);
   };
 
   if (!currentUser) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0a0b1e] p-4 font-sans text-white">
-        <div className="bg-white/5 backdrop-blur-xl rounded-[32px] shadow-2xl p-8 max-w-sm w-full border border-white/10 relative overflow-hidden">
-          <div className="text-center mb-8 relative z-10">
-            <div className="w-16 h-16 bg-gradient-to-tr from-cyan-400 to-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-2xl text-2xl transform hover:rotate-12 transition-transform">💎</div>
-            <h1 className="text-2xl font-black text-white tracking-tighter mb-1">EduCoin</h1>
-            <p className="text-blue-400 font-bold uppercase tracking-[4px] text-[7px] opacity-80">Virtual IT Academy</p>
+      <div className="min-h-screen flex items-center justify-center bg-[#0a0b0e] p-4 text-white">
+        <div className="bg-[#111218] rounded-[32px] p-8 max-w-sm w-full border border-white/5 shadow-2xl">
+          <div className="text-center mb-10">
+            <div className="w-16 h-16 bg-[#22c55e] rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-[0_0_30px_rgba(34,197,94,0.3)] text-3xl">🪙</div>
+            <h1 className="text-2xl font-black tracking-tighter">WebCoin</h1>
+            <p className="text-gray-500 font-bold uppercase tracking-[4px] text-[8px] mt-2">Platformaga kirish</p>
           </div>
-          
-          <form onSubmit={handleLoginSubmit} className="space-y-4 relative z-10">
-            <input type="text" required value={loginInput} onChange={(e) => setLoginInput(e.target.value)} placeholder="Login" className="w-full px-5 py-3.5 bg-white/5 border border-white/10 rounded-2xl focus:ring-2 ring-blue-500 outline-none font-bold text-white text-xs" />
-            <input type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Parol" className="w-full px-5 py-3.5 bg-white/5 border border-white/10 rounded-2xl focus:ring-2 ring-blue-500 outline-none font-bold text-white text-xs" />
-            {loginError && <p className="text-red-400 text-[9px] font-bold text-center bg-red-500/10 py-2 rounded-xl">{loginError}</p>}
-            <button type="submit" className="w-full py-4 bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-black rounded-2xl transition-all uppercase tracking-widest text-[10px] mt-4 active:scale-95">Kirish 🚀</button>
+          <form onSubmit={handleLoginSubmit} className="space-y-4">
+            <input type="text" required value={loginInput} onChange={(e) => setLoginInput(e.target.value)} placeholder="Login" className="w-full px-5 py-4 bg-white/5 border border-white/10 rounded-2xl focus:ring-2 ring-[#22c55e] outline-none font-bold text-white text-sm" />
+            <input type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Parol" className="w-full px-5 py-4 bg-white/5 border border-white/10 rounded-2xl focus:ring-2 ring-[#22c55e] outline-none font-bold text-white text-sm" />
+            {loginError && <p className="text-red-400 text-[10px] font-bold text-center">{loginError}</p>}
+            <button type="submit" className="w-full py-4 bg-[#22c55e] text-[#0a0b0e] font-black rounded-2xl transition-all uppercase tracking-widest text-[11px] mt-4 hover:brightness-110 active:scale-95 shadow-[0_0_20px_rgba(34,197,94,0.3)]">Kirish</button>
           </form>
-          <div className="mt-6 text-center text-white/40 text-[8px] uppercase font-bold tracking-[2px]">
-            Akademiya boshqaruv tizimi
-          </div>
         </div>
       </div>
     );
@@ -292,40 +388,36 @@ const App: React.FC = () => {
 
   return (
     <Router>
-      <div className="min-h-screen flex flex-col md:flex-row bg-[#f8fafc]">
+      <div className="min-h-screen flex bg-[#0a0b0e]">
         <Sidebar user={currentUser} handleLogout={handleLogout} />
-        <main className="flex-1 overflow-auto p-3 md:p-5 bg-slate-50/50">
-          <Routes>
-            <Route path="/" element={
-              currentUser.role === 'ADMIN' 
-              ? <TeacherDashboard 
-                  students={students} 
-                  updateCoins={updateStudentCoins} 
-                  tasks={activeTasks} 
-                  submissions={submissions} 
-                  approveSubmission={approveSubmission} 
-                  rejectSubmission={rejectSubmission}
-                  tgSettings={tgSettings}
-                  setTgSettings={setTgSettings}
-                /> 
-              : <StudentDashboard user={currentUser} students={students} updateCoins={updateStudentCoins} tasks={activeTasks} />
-            } />
-            {currentUser.role === 'STUDENT' && (
-              <>
-                <Route path="/submit-homework" element={<HomeworkView user={currentUser} tasks={activeTasks} submissions={submissions} addSubmission={addHomeworkSubmission} />} />
-                <Route path="/shop" element={<ShopView user={currentUser} rewards={REWARDS} updateCoins={updateStudentCoins} />} />
-                <Route path="/leaderboard" element={<LeaderboardView students={students} currentUser={currentUser} />} />
-              </>
-            )}
-            {currentUser.role === 'ADMIN' && (
-              <>
-                <Route path="/students" element={<StudentsView students={students} addStudent={addStudent} updateStudent={updateStudent} deleteStudent={deleteStudent} />} />
-                <Route path="/tasks" element={<TasksView tasks={activeTasks} addTask={addTask} />} />
-              </>
-            )}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </main>
+        <div className="flex-1 flex flex-col min-w-0">
+          <Header user={currentUser} notifications={notifications} clearNotifs={() => setNotifications([])} />
+          <main className="flex-1 overflow-auto p-8 custom-scrollbar">
+            <Routes>
+              <Route path="/" element={
+                currentUser.role === 'ADMIN' 
+                ? <TeacherDashboard students={students} updateCoins={updateStudentCoins} tasks={activeTasks} submissions={submissions} approveSubmission={approveSubmission} rejectSubmission={rejectSubmission} tgSettings={tgSettings} setTgSettings={setTgSettings} /> 
+                : <HomeView user={currentUser} tasks={activeTasks} claimBonus={claimDailyBonus} />
+              } />
+              {currentUser.role === 'STUDENT' && (
+                <>
+                  <Route path="/account" element={<StudentDashboard user={currentUser} students={students} updateCoins={updateStudentCoins} tasks={activeTasks} />} />
+                  <Route path="/homework" element={<HomeworkView user={currentUser} tasks={activeTasks} submissions={submissions} addSubmission={addHomeworkSubmission} />} />
+                  <Route path="/shop" element={<ShopView user={currentUser} rewards={REWARDS} buyReward={buyReward} />} />
+                  <Route path="/cart" element={<CartView user={currentUser} rewards={REWARDS} />} />
+                  <Route path="/leaderboard" element={<LeaderboardView students={students} currentUser={currentUser} />} />
+                </>
+              )}
+              {currentUser.role === 'ADMIN' && (
+                <>
+                  <Route path="/students" element={<StudentsView students={students} addStudent={addStudent} updateStudent={updateStudent} deleteStudent={deleteStudent} />} />
+                  <Route path="/tasks" element={<TasksView tasks={activeTasks} addTask={addTask} />} />
+                </>
+              )}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </main>
+        </div>
       </div>
     </Router>
   );

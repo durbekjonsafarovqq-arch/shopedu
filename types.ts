@@ -16,6 +16,8 @@ export interface User {
   coins: number;
   avatar: string;
   badges: string[];
+  purchasedRewardIds?: string[]; // Track bought items
+  lastBonusClaimedAt?: number; // Timestamp of last daily bonus
 }
 
 export interface HomeworkSubmission {
